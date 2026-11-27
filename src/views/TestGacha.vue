@@ -95,18 +95,17 @@ const activePoolIdForDisplay = ref('') // 用于在结果中显示本次模拟�
 // --- 为 useGacha 准备响应式参数 ---
 // 这些 ref 会被传入 useGacha，当它们变化时，useGacha 内部会自动响应
 const reactivePoolId = ref(poolIdInput.value)
-const reactiveUpCardId = computed(() => {
-  // 将输入的字符串转为数字，如果输入为空则为 undefined
-  const id = parseInt(upCardIdInput.value, 10)
-  return isNaN(id) ? undefined : id
-})
+const reactiveUpCardId = ref(null)
 
 // --- 初始化 Gacha Logic ---
 // 传入响应式的卡池ID和UP卡ID
-const { currentPool, setSelectedUpGroup, performMultiPulls } = useGacha(
-  reactivePoolId,
-  reactiveUpCardId,
-)
+const {
+  setSelectedUpGroup,
+  selectableUpGroups,
+  groupedWishCards,
+  canPullGroupedWish,
+  performMultiPulls,
+} = useGacha(reactivePoolId, reactiveUpCardId)
 
 // --- 计算属性 ---
 const totalPullsInResult = computed(() => {
@@ -144,22 +143,18 @@ const runSimulation = async () => {
   // 确保 reactivePoolId 在 useGacha 内部生效
   await nextTick()
 
-  // 设置UP组（如果输入了ID且有这个规则）
-  if (upGroupIdInput.value && upGroupIdInput.value.trim() !== '') {
-    const availableGroups = currentPool.value?.rules?.SSR?.SelectUpCardsGroup || []
-    const groupToSet = availableGroups.find((g) => g.id === upGroupIdInput.value)
-    if (groupToSet) {
-      setSelectedUpGroup(groupToSet)
-      logger.log('模拟器: 已设置UP组 ->', groupToSet.name)
-    } else {
-      logger.warn(`模拟器: 在当前卡池中未找到ID为 "${upGroupIdInput.value}" 的UP组。`)
-      // 如果找不到，则设置为第一个可用的UP组
-      setSelectedUpGroup(currentPool.value?.rules?.SSR?.SelectUpCardsGroup[0] || null)
-    }
+  const groups = selectableUpGroups.value
+  const group = groups.find(({ id }) => id === upGroupIdInput.value)
+  if (upGroupIdInput.value && !group) {
+    logger.warn(`模拟器: 在当前卡池中未找到ID为 "${upGroupIdInput.value}" 的UP组。`)
   }
-
-  // 确保 setSelectedUpGroup 的效果已在 useGacha 内部生效
-  await nextTick()
+  if (groups.length) setSelectedUpGroup(group ?? groups[0])
+  reactiveUpCardId.value = upCardIdInput.value || groupedWishCards.value[0]?.id || null
+  if (!canPullGroupedWish.value) {
+    isSimulating.value = false
+    alert('请输入当前主题中的 UP 角色 ID。')
+    return
+  }
 
   // 执行模拟
   // 使用 setTimeout 将耗时操作推迟到下一个事件循环，以确保UI能立即渲染

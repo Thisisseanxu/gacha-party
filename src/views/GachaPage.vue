@@ -193,26 +193,60 @@
             </div>
           </div>
 
-          <!-- 选择区：UP选卡 / 心愿自选（横向滚动，UP组另置于底部） -->
+          <!-- 选择区：主题或 UP 组、UP 角色、心愿自选 -->
           <div class="selection-area">
+            <div v-if="isSelectableUpGroupPool" class="up-group-in-controls">
+              <span class="selection-label-sm">{{
+                isGroupedWishPool ? '选择主题' : '选择UP组'
+              }}</span>
+              <div class="up-group-scroll">
+                <button
+                  v-for="group in selectableUpGroups"
+                  :key="group.id"
+                  type="button"
+                  class="up-group-item"
+                  :class="{
+                    'up-group-item--theme': isGroupedWishPool,
+                    selected: group.id === selectedUpGroup?.id,
+                  }"
+                  :aria-pressed="group.id === selectedUpGroup?.id"
+                  @click="setSelectedUpGroup(group)"
+                >
+                  <img
+                    v-if="group.image_url"
+                    :src="group.image_url"
+                    :alt="group.name"
+                    class="up-group-image"
+                  />
+                  <span v-else class="up-group-name">{{ group.name }}</span>
+                </button>
+              </div>
+            </div>
             <div v-if="isSelectableUpPool" class="up-select-group">
               <span class="selection-label">{{
                 upCardDetails.length > 1 ? '选择UP角色：' : '当前UP：'
               }}</span>
               <div class="selection-scroll">
-                <div
+                <button
                   v-for="card in upCardDetails"
                   :key="card.id"
+                  type="button"
                   :class="[
                     'up-card-option',
                     `rarity-border-${card.rarity.toLowerCase()}`,
                     { selected: selectedUpCard === card.id },
                   ]"
+                  :aria-pressed="selectedUpCard === card.id"
                   @click="selectUpCard(card.id)"
                 >
                   <img :src="card.imageUrl" :alt="card.name" class="up-card-image" />
+                  <span
+                    v-if="isGroupedWishPool && selectedUpCard === card.id"
+                    class="theme-up-badge"
+                    >UP</span
+                  >
                   <span class="up-card-name">{{ card.name }}</span>
-                </div>
+                </button>
               </div>
             </div>
 
@@ -261,30 +295,10 @@
           <!-- 底部操作栏（无分隔线，靠右对齐） -->
           <div class="controls-bar">
             <div class="controls-right-block">
-              <!-- UP组选择（在按钮上方） -->
-              <div v-if="isSelectableUpGroupPool" class="up-group-in-controls">
-                <span class="selection-label-sm">选择UP组：</span>
-                <div class="up-group-scroll">
-                  <div
-                    v-for="group in selectableUpGroup"
-                    :key="group.id"
-                    :class="['up-group-item', { selected: group.id === selectedUpGroup?.id }]"
-                    @click="setSelectedUpGroup(group)"
-                  >
-                    <img
-                      v-if="group.image_url"
-                      :src="group.image_url"
-                      :alt="group.name"
-                      class="up-group-image"
-                    />
-                    <span v-else class="up-group-name">{{ group.name }}</span>
-                  </div>
-                </div>
-              </div>
               <!-- 保底计数 + 抽卡按钮 -->
               <div class="controls-pull-row">
                 <!-- 共享保底开关（最左侧） -->
-                <div class="shared-pity-control">
+                <div v-if="!isGroupedWishPool" class="shared-pity-control">
                   <SwitchComponent v-model="sharedPity" label="共享保底" />
                 </div>
                 <div class="pity-counter" v-if="pityDisplayText">
@@ -453,14 +467,20 @@
       <PopUp :display="showProbabilityPopup" title="概率公示" @close="showProbabilityPopup = false">
         <div class="probability-popup-content">
           <p>本模拟器使用1.25%的基础概率来拟合游戏内的2%的综合概率</p>
-          <p>
-            <strong>常驻卡池：</strong
-            >抽到SSR的概率为8%，SR为20%。连续59次未出UP组SSR，第60抽必为UP组中的SSR角色。获取SSR时，有50%概率为UP组中的SSR角色，若"歪"，则下次抽到SSR必为UP组中的SSR角色。
+          <p v-if="isGroupedWishPool">
+            获得 SP 时，当前主题内的角色等概率抽取。抽到其他 SP 后，下次获得的 SP 必为当前 UP
+            角色。切换主题或 UP 角色会保留保底进度。
           </p>
-          <p>
-            <strong>限定卡池：</strong
-            >抽到限定的综合概率为2%，40抽未出则之后的每抽概率额外提升2%。SSR为6%，SR为20%。60抽必出限定角色。获取限定角色时，有50%概率为UP的限定角色，若"歪"，则下次抽到限定必为UP限定角色。
-          </p>
+          <template v-else>
+            <p>
+              <strong>常驻卡池：</strong
+              >抽到SSR的概率为8%，SR为20%。连续59次未出UP组SSR，第60抽必为UP组中的SSR角色。获取SSR时，有50%概率为UP组中的SSR角色，若"歪"，则下次抽到SSR必为UP组中的SSR角色。
+            </p>
+            <p>
+              <strong>限定卡池：</strong
+              >抽到限定的综合概率为2%，40抽未出则之后的每抽概率额外提升2%。SSR为6%，SR为20%。60抽必出限定角色。获取限定角色时，有50%概率为UP的限定角色，若"歪"，则下次抽到限定必为UP限定角色。
+            </p>
+          </template>
           <p class="probability-footer">
             本项目完全开源，欢迎前往<a
               href="https://github.com/Thisisseanxu/gacha-party"
@@ -825,6 +845,10 @@ const doNavigate = (id) => {
 
 const navigateToPool = (id) => {
   if (id === route.params.poolId) return
+  if (isGroupedWishPool.value || cardPools[id]?.rules?.[SP]?.SelectUpCardsGroup) {
+    doNavigate(id)
+    return
+  }
   if (!sharedPity.value) {
     // 关闭共享保底：直接重置并跳转
     resetAll()
@@ -863,12 +887,18 @@ const cancelPoolSwitch = () => {
 
 const lastPullCount = ref(1)
 // 卡池类型判断
-const isSelectableUpPool = computed(() => currentPool.value?.rules?.[SP]?.SelectUpCards === true)
-const isSelectableUpGroupPool = computed(
-  () => currentPool.value?.rules?.[SSR]?.SelectUpCardsGroup === true,
+const isSelectableUpPool = computed(
+  () => isGroupedWishPool.value || currentPool.value?.rules?.[SP]?.SelectUpCards === true,
 )
-const isWishPool = computed(() => currentPool.value?.rules?.[SP]?.WishSelection === true)
-const isWishUpPool = computed(() => currentPool.value?.rules?.[SP]?.WishUpGuarantee === true)
+const isSelectableUpGroupPool = computed(
+  () => isGroupedWishPool.value || currentPool.value?.rules?.[SSR]?.SelectUpCardsGroup === true,
+)
+const isWishPool = computed(
+  () => !isGroupedWishPool.value && currentPool.value?.rules?.[SP]?.WishSelection === true,
+)
+const isWishUpPool = computed(
+  () => isWishPool.value && currentPool.value?.rules?.[SP]?.WishUpGuarantee === true,
+)
 const maxWishSelection = computed(() => currentPool.value?.rules?.[SP]?.MaximumSelection || 4)
 
 const availablePools = computed(() => {
@@ -962,7 +992,6 @@ watch(
 
 // UP卡选择
 const selectedUpCard = ref(null)
-const selectableUpGroup = computed(() => currentPool.value?.rules?.[SSR]?.UpGroups || [])
 
 // 心愿卡选择
 const selectableWishCards = computed(() => {
@@ -977,11 +1006,16 @@ const selectableWishCardIds = computed(
   () => new Set(selectableWishCards.value.map((card) => card.id)),
 )
 const canPullCurrentPool = computed(() => {
+  if (isGroupedWishPool.value) return canPullGroupedWish.value
   if (!isWishPool.value) return true
   if (selectedWishCards.value.length !== maxWishSelection.value) return false
   return !isWishUpPool.value || selectedWishCards.value.includes(selectedUpCard.value)
 })
 const wishPullWarning = computed(() => {
+  if (isGroupedWishPool.value && groupedWishCards.value.length !== maxWishSelection.value) {
+    return '当前主题的角色数据不完整'
+  }
+  if (isGroupedWishPool.value) return '请选择当前UP角色'
   if (!isWishPool.value) return ''
   if (selectedWishCards.value.length !== maxWishSelection.value) {
     return `必须选择 ${maxWishSelection.value} 个角色才能抽卡`
@@ -996,6 +1030,7 @@ watch(
   () => route.params.poolId,
   (newId, oldId) => {
     if (!oldId || newId === oldId) return
+    if (isGroupedWishPool.value || cardPools[oldId]?.rules?.[SP]?.SelectUpCardsGroup) resetAll()
     selectedWishCards.value = []
     if (isWishPool.value) {
       selectedUpCard.value = null
@@ -1045,10 +1080,15 @@ const {
   performTenPulls,
   resetAll,
   setSelectedUpGroup,
+  selectableUpGroups,
   selectedUpGroup,
+  isGroupedWishPool,
+  groupedWishCards,
+  canPullGroupedWish,
   pityCounters,
   pityRarity,
   pityValue,
+  nextIsUP,
 } = useGacha(gachaSource, selectedUpCard, selectedWishCards)
 
 watch(
@@ -1074,6 +1114,7 @@ const pityRemaining = computed(() =>
 
 const pityDisplayText = computed(() => {
   if (!pityRarity.value || !pityValue.value) return null
+  if (isGroupedWishPool.value && nextIsUP.value) return '抽内必得当前UP'
   if (pityRarity.value === SP) return '抽内必得SP'
   if (pityRarity.value === SSR && isSelectableUpGroupPool.value) return '抽内必得UP组SSR'
   return `抽内必得${pityRarity.value}`
@@ -1105,6 +1146,7 @@ watch(
 
 // UP卡详情
 const upCardDetails = computed(() => {
+  if (isGroupedWishPool.value) return groupedWishCards.value
   if (!isSelectableUpPool.value) return []
   const upCardIds = currentPool.value.rules[SP].UpCards || []
   return upCardIds.map((id) => cardMap.get(id)).filter(Boolean)
@@ -1856,10 +1898,12 @@ const copyShareText = async (event) => {
 
 /* UP卡选项 */
 .up-card-option {
+  position: relative;
   cursor: pointer;
   padding: 4px;
   border-radius: 10px;
   border: 3px solid transparent;
+  background: transparent;
   transition:
     transform 0.2s,
     border-color 0.2s,
@@ -1899,6 +1943,17 @@ const copyShareText = async (event) => {
   font-size: 0.75rem;
   color: var(--color-text-primary);
   white-space: nowrap;
+}
+
+.theme-up-badge {
+  position: absolute;
+  inset: 4px auto auto 4px;
+  padding: 2px 5px;
+  border-radius: 6px 0 6px 0;
+  background: var(--color-text-highlight);
+  color: var(--color-text-black);
+  font-size: 0.7rem;
+  font-weight: bold;
 }
 
 /* 心愿卡选项 */
@@ -2040,6 +2095,7 @@ const copyShareText = async (event) => {
   transition: all 0.2s;
   flex-shrink: 0;
   width: 140px;
+  padding: 0;
   background-color: var(--color-background-content);
 }
 
@@ -2051,6 +2107,19 @@ const copyShareText = async (event) => {
 .up-group-item.selected {
   border-color: var(--color-rarity-ssr);
   box-shadow: 0 0 16px -4px var(--color-rarity-ssr);
+}
+
+.up-group-item--theme {
+  width: auto;
+  min-height: 38px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.up-group-item--theme.selected {
+  border-color: var(--color-brand-primary);
+  background-color: var(--color-brand-primary-background);
+  box-shadow: none;
 }
 
 .up-group-image {

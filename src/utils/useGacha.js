@@ -1,4 +1,4 @@
-import { computed, ref, watchEffect, toValue } from 'vue'
+import { computed, ref, watch, watchEffect, toValue } from 'vue'
 import { getFullCardPoolData } from '@/data/cardPools' // 从 cardPools.js 导入获取完整卡池数据的函数
 import { SP, SSR, SR, R } from '@/data/constant.js'
 import { logger } from '@/utils/logger.js'
@@ -35,7 +35,7 @@ function weightedRandom(weightedItems) {
  * @returns {Function} performSinglePull - 执行单抽操作的函数。
  * @returns {Function} performTenPulls - 执行十连操作的函数。
  * @returns {Function} setSelectedUpGroup - 设置用户选择的UP组的函数
- * @returns {import('vue').Ref<Object>} selectedUpGroup - 当前选择的UP组
+ * @returns {import('vue').ComputedRef<Object>} selectedUpGroup - 当前选择的UP组
  *
  * @example
  * const {
@@ -107,10 +107,48 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
   const boostAfter = ref(null)
   const boostValue = ref(null)
   const pityUP = ref(false)
-  const UpTrigger = ref(false) // 代表当前卡池是否有UP触发规则
-  const poolHasSelectUpCardsGroup = ref(false) // 标记卡池是否支持UP组选择
-  const selectableUpGroups = ref([]) // 存储可供选择的UP组的完整数据
-  const selectedUpGroup = ref(null) // 用户选择的UP组
+
+  const selectableUpGroups = computed(
+    () =>
+      Object.values(currentPool.value?.rules || {}).find((rule) => rule?.SelectUpCardsGroup)
+        ?.UpGroups ?? [],
+  )
+  const selectedUpGroupId = ref(null)
+  const selectedUpGroup = computed(
+    () =>
+      selectableUpGroups.value.find((group) => group.id === selectedUpGroupId.value) ??
+      selectableUpGroups.value[0] ??
+      null,
+  )
+  watch(
+    () => {
+      const source = toValue(poolSource)
+      return typeof source === 'string' ? source : source?.id
+    },
+    () => {
+      selectedUpGroupId.value = null
+    },
+    { flush: 'sync' },
+  )
+
+  const groupedWishRule = computed(() => {
+    const rule = currentPool.value?.rules?.[SP]
+    return rule?.WishSelection && rule.SelectUpCardsGroup ? rule : null
+  })
+  const isGroupedWishPool = computed(() => Boolean(groupedWishRule.value))
+  const groupedWishCards = computed(() => {
+    if (!isGroupedWishPool.value || !selectedUpGroup.value) return []
+    const cards = currentPool.value.cards ?? []
+    return (selectedUpGroup.value.cards ?? [])
+      .map((id) => cards.find((card) => card.id === id && card.rarity === SP))
+      .filter(Boolean)
+  })
+  const canPullGroupedWish = computed(
+    () =>
+      !isGroupedWishPool.value ||
+      (groupedWishCards.value.length === (groupedWishRule.value.MaximumSelection ?? 4) &&
+        groupedWishCards.value.some((card) => card.id === selectedUpCard.value)),
+  )
 
   watchEffect(() => {
     // 当 currentPool.value 变化时，这个watchEffect会重新运行
@@ -123,10 +161,6 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
       boostRarity.value = null
       boostAfter.value = null
       boostValue.value = null
-
-      poolHasSelectUpCardsGroup.value = false
-      selectableUpGroups.value = []
-      selectedUpGroup.value = null
 
       // 遍历规则，查找哪个稀有度有pity规则
       for (const [rarity, rule] of Object.entries(currentPool.value.rules)) {
@@ -141,15 +175,6 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
             boostAfter.value = rule.boostAfter
             boostValue.value = rule.boost
           }
-          if (rule.UpTrigger) {
-            UpTrigger.value = true // 如果有UP触发规则，则设置为true
-          }
-          selectableUpGroups.value = rule.UpGroups || [] // 获取可选UP组数据
-
-          if (rule.SelectUpCardsGroup && rule.UpGroups) {
-            poolHasSelectUpCardsGroup.value = true
-            selectedUpGroup.value = rule.UpGroups[0] // 默认选择第一个UP组
-          }
         }
       }
     }
@@ -157,21 +182,12 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
 
   /**
    * 设置用户选择的UP组
-   * @param {string} group - 选择的UP组
+   * @param {Object} group - 选择的UP组
    */
   const setSelectedUpGroup = (group) => {
-    if (!poolHasSelectUpCardsGroup.value) {
-      logger.warn('当前卡池不支持UP组选择。')
-      return
+    if (selectableUpGroups.value.some(({ id }) => id === group?.id)) {
+      selectedUpGroupId.value = group.id
     }
-    // 检查选择的UP组是否在可选组列表中
-    if (!group || !selectableUpGroups.value.some((g) => g.id === group.id)) {
-      logger.warn(`尝试选择无效的UP组: ${group.name} (${group.id})`)
-      return
-    }
-    // 如果选择的UP组在可选组列表中，则设置为当前选择
-    selectedUpGroup.value = group
-    logger.log(`已选择UP组: ${group.name} (${group.id}， UP池变为：${group.cards})`)
   }
 
   /**
@@ -217,6 +233,7 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
       logger.error('卡池数据未加载或无效。')
       return null
     }
+    if (!canPullGroupedWish.value) return null
 
     boostCounters.value++
     pityCounters.value++
@@ -272,6 +289,7 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
       ? currentPool.value.rules[selectedRarity]
       : undefined
 
+    const usesWishGroup = selectedRarity === SP && isGroupedWishPool.value
     let possibleCards
 
     // 卡池自选限定和自选UP的逻辑
@@ -279,13 +297,13 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
       // 如果当前稀有度是配置了心愿规则的稀有度 (如SP)
       // 则卡池对应稀有度的池子换成用户选择的那些卡。若是 4up 心愿池且上次歪了，
       // 则本次直接锁定当前选择的 UP 心愿角色。
-      const wishIds = selectedWishList.value || []
+      const wishIds = usesWishGroup ? selectedUpGroup.value.cards : selectedWishList.value || []
       const selectedWishUpId = selectedUpCard?.value
       const shouldGuaranteeWishUp =
         rulesForRarity.WishUpGuarantee && nextIsUP.value && wishIds.includes(selectedWishUpId)
       const targetWishIds = shouldGuaranteeWishUp ? [selectedWishUpId] : wishIds
 
-      possibleCards = currentPool.value.cards.filter(
+      possibleCards = (usesWishGroup ? groupedWishCards.value : currentPool.value.cards).filter(
         (card) => card.rarity === selectedRarity && targetWishIds.includes(card.id),
       )
       if (shouldGuaranteeWishUp) {
@@ -342,7 +360,7 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
     if (possibleCards.length === 1) {
       pulledCard = possibleCards[0] // 如果只有一张卡，直接返回
     } else {
-      if (currentPool.value.rules && rulesForRarity?.doubleRateCards) {
+      if (!usesWishGroup && rulesForRarity?.doubleRateCards) {
         const doubleRateCards = rulesForRarity.doubleRateCards
         possibleCards = possibleCards.map((card) => {
           if (doubleRateCards.includes(card.id)) {
@@ -468,7 +486,11 @@ export function useGacha(poolSource, selectedUpCard = ref(null), selectedWishLis
     performMultiPulls,
     resetAll,
     setSelectedUpGroup,
+    selectableUpGroups,
     selectedUpGroup,
+    isGroupedWishPool,
+    groupedWishCards,
+    canPullGroupedWish,
     pityCounters,
     pityRarity,
     pityValue,
