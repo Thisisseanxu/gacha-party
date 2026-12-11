@@ -1,5 +1,23 @@
 [
   {
+    "id": "2301",
+    "name": "净瓷执事",
+    "rarity": "SP",
+    "imageUrl": "/images/characters/2301.webp",
+    "realname": "沐澄",
+    "theme": "cake",
+    "qban_url": "/images/qban/2301.webp"
+  },
+  {
+    "id": "2302",
+    "name": "烟幕奇兵",
+    "rarity": "SP",
+    "imageUrl": "/images/characters/2302.webp",
+    "realname": "芮安",
+    "theme": "cake",
+    "qban_url": "/images/qban/2302.webp"
+  },
+  {
     "id": "2208",
     "name": "流星弹姬",
     "rarity": "SP",
@@ -1123,6 +1141,15 @@
     "realname": "芙泺",
     "theme": "elec",
     "qban_url": "/images/qban/1903.webp"
+  },
+  {
+    "id": "11102",
+    "name": "空中支援",
+    "rarity": "SP",
+    "imageUrl": "/images/characters/11102.webp",
+    "realname": "珍妮特",
+    "theme": "toy",
+    "qban_url": "/images/qban/11102.webp"
   },
   {
     "id": "1103",

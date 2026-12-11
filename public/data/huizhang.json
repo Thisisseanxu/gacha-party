@@ -1384,6 +1384,26 @@
         "support"
       ]
     },
+    "2301": {
+      "shape": [
+        "defence",
+        "defence",
+        "attack",
+        "attack",
+        "attack",
+        "attack"
+      ]
+    },
+    "2302": {
+      "shape": [
+        "defence",
+        "defence",
+        "defence",
+        "attack",
+        "attack",
+        "defence"
+      ]
+    },
     "11001": {
       "shape": [
         "defence",
@@ -1478,6 +1498,16 @@
       "shape": [
         "defence",
         "defence",
+        "attack",
+        "attack",
+        "attack",
+        "attack"
+      ]
+    },
+    "11102": {
+      "shape": [
+        "attack",
+        "attack",
         "attack",
         "attack",
         "attack",

@@ -1,6 +1,74 @@
 {
   "pools": [
     [
+      "152",
+      {
+        "type": "限定",
+        "name": "揭盖有喜",
+        "isAvailable": true,
+        "imageUrl": "/images/cardpools/152.webp",
+        "niudanUrl": "/images/niudan/268168.webp",
+        "startTime": "2026-12-10 00:00:00",
+        "finishTime": "2027-01-03 23:59:59",
+        "tag_type": 2,
+        "tag_name": "厨房",
+        "rates": {
+          "SP": 0.0125,
+          "SSR": 0.06,
+          "SR": 0.2
+        },
+        "rules": {
+          "SP": {
+            "pity": 60,
+            "boostAfter": 40,
+            "boost": 0.02,
+            "UpTrigger": true,
+            "SelectUpCards": true,
+            "UpCards": [
+              "净瓷执事",
+              "烟幕奇兵"
+            ]
+          },
+          "SSR": {}
+        },
+        "cardNames": {
+          "SP": [
+            "净瓷执事",
+            "烟幕奇兵"
+          ],
+          "SSR": [
+            "裱花千竹",
+            "油瓶射手",
+            "强力消防栓",
+            "新风净化"
+          ],
+          "SR": [
+            "珍珠射手",
+            "饼干骑士",
+            "劈咔灯泡",
+            "弹幕发射姬",
+            "电音射手",
+            "家用喷火枪",
+            "液氮喷射器",
+            "雪球投掷姬",
+            "梦游月兔",
+            "拳头礼盒",
+            "消防栓",
+            "浅睡千竹",
+            "贝斯战士"
+          ],
+          "R": [
+            "铁头娃娃",
+            "纸杯千竹",
+            "转转咖啡杯",
+            "迷你风扇",
+            "闪耀灯球",
+            "火柴女孩"
+          ]
+        }
+      }
+    ],
+    [
       "1006",
       {
         "type": "自选",
@@ -247,7 +315,7 @@
       {
         "type": "联动",
         "name": "揽星入怀",
-        "isAvailable": true,
+        "isAvailable": false,
         "imageUrl": "/images/cardpools/150.webp",
         "niudanUrl": "/images/niudan/268162.webp",
         "startTime": "2026-11-05 00:00:00",
